@@ -19,7 +19,7 @@ spec:
         - name: policies-please
           image: ghcr.io/milesflo/policies-please:latest
           ports:
-            - containerPort: 80
+            - containerPort: 8080
           securityContext:
             runAsNonRoot: true
             runAsUser: 101
