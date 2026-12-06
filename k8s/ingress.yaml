@@ -4,11 +4,15 @@ metadata:
   name: policies-please
   namespace: policies-please
   annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /
+    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
+  tls:
+    - hosts:
+        - policies.milesflo.com
+      secretName: policies-please-tls
   rules:
-    - host: policies-please.milesflo.dev
+    - host: policies.milesflo.com
       http:
         paths:
           - path: /
