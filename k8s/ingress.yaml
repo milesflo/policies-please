@@ -9,20 +9,9 @@ spec:
   ingressClassName: nginx
   tls:
     - hosts:
-        - policies.milesflo.com
         - policies-please.milesflo.dev
       secretName: policies-please-tls
   rules:
-    - host: policies.milesflo.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: policies-please
-                port:
-                  number: 80
     - host: policies-please.milesflo.dev
       http:
         paths:
