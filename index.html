@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Policies Please</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,13 +13,12 @@
 
         <div class="game-header">
             <div class="header-left">
-                <div class="game-title">POLICIES PLEASE</div>
-                <div class="game-subtitle">TSA Security Checkpoint</div>
+                <div class="game-title">Policies Please</div>
             </div>
             <div class="header-right">
-                <div id="level-day">DAY 1</div>
-                <div id="level-title">ID REQUIRED</div>
-                <div id="score-display"></div>
+                <div id="level-day">Day 1</div>
+                <div id="level-title">ID Required</div>
+                <div id="score-display">Score: 0 / 0</div>
             </div>
         </div>
 
@@ -25,11 +26,8 @@
 
             <div class="left-col">
                 <div id="render-window">
-                    <div id="person">
-                        <div id="head"></div>
-                        <div id="body"></div>
-                    </div>
-                    <div id="stamp-overlay" class="stamp" style="display:none"></div>
+                    <div id="booth" aria-hidden="true"></div>
+                    <div id="line" role="group" aria-label="Travelers in line"></div>
                     <div id="desk"></div>
                 </div>
 
@@ -38,12 +36,17 @@
                     <span id="traveler-progress"></span>
                 </div>
 
+                <div id="notice" hidden>
+                    <div id="notice-title"></div>
+                    <ul id="notice-list"></ul>
+                </div>
+
                 <div class="briefing-panel">
-                    <div class="briefing-label">CHECKPOINT DIRECTIVE</div>
+                    <h2 id="briefing-title"></h2>
                     <pre id="briefing-text"></pre>
                 </div>
 
-                <div class="panel-label">Traveler Data (JSON Input)</div>
+                <div class="panel-label">Traveler data <span>read-only</span></div>
                 <div class="editor-wrap" id="json-wrap">
                     <pre id="json-highlight" aria-hidden="true"></pre>
                     <textarea id="json-input" spellcheck="false" wrap="off" readonly></textarea>
@@ -51,7 +54,7 @@
             </div>
 
             <div class="right-col">
-                <div class="panel-label">Policy (Rego) — <code>package tsa</code></div>
+                <div class="panel-label">Policy <span>Rego, package tsa</span></div>
                 <div class="editor-wrap" id="rego-wrap">
                     <pre id="rego-highlight" aria-hidden="true"></pre>
                     <textarea id="rego-policy" spellcheck="false" wrap="off"></textarea>
@@ -59,14 +62,10 @@
             </div>
 
         </div>
-
-        <div class="controls">
-            <button id="evaluate-button">Evaluate Policy</button>
-            <button id="next-button" style="display:none">Next →</button>
-        </div>
-
-        <div class="output-area">
+        <div class="action-bar">
             <pre id="evaluation-output"></pre>
+            <button id="next-button" style="display:none">Next traveler →</button>
+            <button id="evaluate-button">Evaluate policy</button>
         </div>
 
     </div>

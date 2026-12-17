@@ -3,12 +3,23 @@
 
 export const GAME_DATE = "2026-07-21";
 
+// What the player starts with: just the package and an empty rule. An empty body admits everyone.
+export const BLANK_POLICY = `package tsa
+
+allow if {
+    # Write your conditions here.
+}
+`;
+
+// Each level's `solution` is a reference answer. It is never shown to the player; it builds on the previous level's.
+// `mode` picks the rule the game evaluates: "allow" (a boolean) or "deny" (a set of messages; admitted if empty).
 export const levels = [
   {
     id: 1,
-    day: "DAY 1",
+    mode: "allow",
+    day: "Day 1",
     name: "ID Required",
-    briefing: `CHECKPOINT DIRECTIVE — EFFECTIVE IMMEDIATELY
+    briefing: `Checkpoint directive: effective immediately
 
 All travelers must present a valid government-issued
 photo ID before proceeding through security.
@@ -19,7 +30,7 @@ Accepted documents:
   • Passport
 
 No ID — no entry.`,
-    starterPolicy: `package tsa
+    solution: `package tsa
 
 default allow = false
 
@@ -77,9 +88,10 @@ allow if {
 
   {
     id: 2,
-    day: "DAY 2",
+    mode: "allow",
+    day: "Day 2",
     name: "Expiration Check",
-    briefing: `UPDATED DIRECTIVE
+    briefing: `Updated directive
 
 In addition to a valid photo ID, the document
 must not be expired.
@@ -88,7 +100,7 @@ Verify the expiration_date field on each ID.
 Expired documents are grounds for denial.
 
 Today's date: ${GAME_DATE}`,
-    starterPolicy: `package tsa
+    solution: `package tsa
 
 default allow = false
 
@@ -99,7 +111,8 @@ allow if {
     some doc in input.documents
     doc.document_type in valid_id_types
     doc.expiration_date >= input.today
-}`,
+}
+`,
     travelers: [
       {
         name: "Chen Wei",
@@ -157,9 +170,10 @@ allow if {
 
   {
     id: 3,
-    day: "DAY 3",
+    mode: "allow",
+    day: "Day 3",
     name: "REAL ID Enforcement",
-    briefing: `REAL ID ACT — NOW IN EFFECT
+    briefing: `REAL ID Act now in effect
 
 Standard state IDs are no longer accepted unless
 they are REAL ID compliant (gold star marking).
@@ -170,7 +184,7 @@ Accepted for domestic air travel:
   • US Passport (always qualifies)
 
 Non-compliant IDs are grounds for denial.`,
-    starterPolicy: `package tsa
+    solution: `package tsa
 
 default allow = false
 
@@ -185,7 +199,8 @@ allow if {
     doc.document_type in valid_id_types
     doc.expiration_date >= input.today
     real_id_or_passport(doc)
-}`,
+}
+`,
     travelers: [
       {
         name: "Sara Nkosi",
@@ -243,46 +258,74 @@ allow if {
 
   {
     id: 4,
-    day: "DAY 4",
+    mode: "deny",
+    day: "Day 4",
     name: "Boarding Pass Required",
-    briefing: `NEW CHECKPOINT REQUIREMENT
+    briefing: `New requirement: boarding passes, and denial notices
 
-Travelers must present a boarding pass in addition
-to their ID. The boarding pass is required to enter
-the secure area.
+Travelers must present a boarding pass in addition to
+their ID. The name on it must EXACTLY match the name on
+the ID. Mismatches, even minor ones, are grounds for denial.
 
-CRITICAL: The name on the boarding pass must EXACTLY
-match the name on the presented ID document.
+With this many checks, a denial must now say why. Replace
+your allow rule with deny rules. Each one adds a message
+to the deny set. For example, an expiry check looks like:
 
-Mismatches — even minor ones — are grounds for denial.`,
-    starterPolicy: `package tsa
+  deny contains msg if {
+      some doc in input.documents
+      doc.expiration_date < input.today
+      msg := "ID is expired"
+  }
 
-default allow = false
+A traveler is admitted only if no deny rule fires. Every
+message that fires is shown on their notice.
+
+All earlier rules still apply: a valid photo ID, not
+expired, REAL ID compliant (or a Passport).`,
+    solution: `package tsa
 
 valid_id_types := {"State Identification Card", "Driver License", "Passport"}
 
-real_id_or_passport(doc) if doc.document_type == "Passport"
-real_id_or_passport(doc) if doc.real_id_compliant == true
-
-id_doc := doc if {
+id_docs := [doc |
     some doc in input.documents
     doc.document_type in valid_id_types
-    doc.expiration_date >= input.today
-    real_id_or_passport(doc)
+]
+
+# A traveler with no valid photo ID, or an expired one, gets a denial notice.
+deny contains "No valid government-issued photo ID presented" if count(id_docs) == 0
+
+deny contains msg if {
+    some doc in id_docs
+    doc.expiration_date < input.today
+    msg := sprintf("%s expired on %s", [doc.document_type, doc.expiration_date])
 }
 
-boarding_pass := doc if {
+# REAL ID compliance (passports always qualify).
+deny contains msg if {
+    some doc in id_docs
+    doc.document_type != "Passport"
+    not doc.real_id_compliant
+    msg := sprintf("%s is not REAL ID compliant", [doc.document_type])
+}
+
+# Day 4: boarding pass required, and the name must match the ID exactly.
+boarding_passes := [doc |
     some doc in input.documents
     doc.document_type == "Boarding Pass"
-}
+]
 
-# Level 4: Must have a boarding pass; name must match ID exactly.
-allow if {
-    id := id_doc
-    bp := boarding_pass
-    bp.passenger_name.last == id.name.last
-    bp.passenger_name.first == id.name.first
-}`,
+deny contains "No boarding pass presented" if count(boarding_passes) == 0
+
+deny contains msg if {
+    some id in id_docs
+    some bp in boarding_passes
+    [bp.passenger_name.last, bp.passenger_name.first] != [id.name.last, id.name.first]
+    msg := sprintf("Boarding pass name (%s %s) does not match ID (%s %s)", [
+        bp.passenger_name.first, bp.passenger_name.last,
+        id.name.first, id.name.last,
+    ])
+}
+`,
     travelers: [
       {
         name: "Luis Vargas",
@@ -358,9 +401,10 @@ allow if {
 
   {
     id: 5,
-    day: "DAY 5",
+    mode: "deny",
+    day: "Day 5",
     name: "Flight Date Verification",
-    briefing: `UPDATED SCREENING PROTOCOL
+    briefing: `Updated screening protocol
 
 Boarding passes must be for TODAY'S date only.
 
@@ -369,35 +413,57 @@ flights must be denied entry — they are at the
 wrong checkpoint window.
 
 Today's date: ${GAME_DATE}`,
-    starterPolicy: `package tsa
-
-default allow = false
+    solution: `package tsa
 
 valid_id_types := {"State Identification Card", "Driver License", "Passport"}
 
-real_id_or_passport(doc) if doc.document_type == "Passport"
-real_id_or_passport(doc) if doc.real_id_compliant == true
-
-id_doc := doc if {
+id_docs := [doc |
     some doc in input.documents
     doc.document_type in valid_id_types
-    doc.expiration_date >= input.today
-    real_id_or_passport(doc)
+]
+
+# A traveler with no valid photo ID, or an expired one, gets a denial notice.
+deny contains "No valid government-issued photo ID presented" if count(id_docs) == 0
+
+deny contains msg if {
+    some doc in id_docs
+    doc.expiration_date < input.today
+    msg := sprintf("%s expired on %s", [doc.document_type, doc.expiration_date])
 }
 
-boarding_pass := doc if {
+# REAL ID compliance (passports always qualify).
+deny contains msg if {
+    some doc in id_docs
+    doc.document_type != "Passport"
+    not doc.real_id_compliant
+    msg := sprintf("%s is not REAL ID compliant", [doc.document_type])
+}
+
+# Day 4: boarding pass required, and the name must match the ID exactly.
+boarding_passes := [doc |
     some doc in input.documents
     doc.document_type == "Boarding Pass"
+]
+
+deny contains "No boarding pass presented" if count(boarding_passes) == 0
+
+deny contains msg if {
+    some id in id_docs
+    some bp in boarding_passes
+    [bp.passenger_name.last, bp.passenger_name.first] != [id.name.last, id.name.first]
+    msg := sprintf("Boarding pass name (%s %s) does not match ID (%s %s)", [
+        bp.passenger_name.first, bp.passenger_name.last,
+        id.name.first, id.name.last,
+    ])
 }
 
-# Level 5: Boarding pass must be for today's flight.
-allow if {
-    id := id_doc
-    bp := boarding_pass
-    bp.passenger_name.last == id.name.last
-    bp.passenger_name.first == id.name.first
-    bp.flight_date == input.today
-}`,
+# Day 5: boarding pass must be for today.
+deny contains msg if {
+    some bp in boarding_passes
+    bp.flight_date != input.today
+    msg := sprintf("Boarding pass is for %s, not today (%s)", [bp.flight_date, input.today])
+}
+`,
     travelers: [
       {
         name: "Naomi Torres",
@@ -482,9 +548,10 @@ allow if {
 
   {
     id: 6,
-    day: "DAY 6",
+    mode: "deny",
+    day: "Day 6",
     name: "Carry-on Limits",
-    briefing: `BAGGAGE ENFORCEMENT — NOW IN EFFECT
+    briefing: `Baggage enforcement now in effect
 
 Each traveler is permitted:
   • 1 carry-on bag (maximum)
@@ -495,37 +562,71 @@ counter. Travelers with excess carry-on bags cannot
 proceed through security.
 
 Inspect the bags array carefully.`,
-    starterPolicy: `package tsa
-
-default allow = false
+    solution: `package tsa
 
 valid_id_types := {"State Identification Card", "Driver License", "Passport"}
 
-real_id_or_passport(doc) if doc.document_type == "Passport"
-real_id_or_passport(doc) if doc.real_id_compliant == true
-
-id_doc := doc if {
+id_docs := [doc |
     some doc in input.documents
     doc.document_type in valid_id_types
-    doc.expiration_date >= input.today
-    real_id_or_passport(doc)
+]
+
+# A traveler with no valid photo ID, or an expired one, gets a denial notice.
+deny contains "No valid government-issued photo ID presented" if count(id_docs) == 0
+
+deny contains msg if {
+    some doc in id_docs
+    doc.expiration_date < input.today
+    msg := sprintf("%s expired on %s", [doc.document_type, doc.expiration_date])
 }
 
-boarding_pass := doc if {
+# REAL ID compliance (passports always qualify).
+deny contains msg if {
+    some doc in id_docs
+    doc.document_type != "Passport"
+    not doc.real_id_compliant
+    msg := sprintf("%s is not REAL ID compliant", [doc.document_type])
+}
+
+# Day 4: boarding pass required, and the name must match the ID exactly.
+boarding_passes := [doc |
     some doc in input.documents
     doc.document_type == "Boarding Pass"
+]
+
+deny contains "No boarding pass presented" if count(boarding_passes) == 0
+
+deny contains msg if {
+    some id in id_docs
+    some bp in boarding_passes
+    [bp.passenger_name.last, bp.passenger_name.first] != [id.name.last, id.name.first]
+    msg := sprintf("Boarding pass name (%s %s) does not match ID (%s %s)", [
+        bp.passenger_name.first, bp.passenger_name.last,
+        id.name.first, id.name.last,
+    ])
 }
 
-# Level 6: Max 1 carry-on bag and 1 personal item.
-allow if {
-    id := id_doc
-    bp := boarding_pass
-    bp.passenger_name.last == id.name.last
-    bp.passenger_name.first == id.name.first
-    bp.flight_date == input.today
-    count([b | some b in input.bags; b.type == "carry-on"]) <= 1
-    count([b | some b in input.bags; b.type == "personal item"]) <= 1
-}`,
+# Day 5: boarding pass must be for today.
+deny contains msg if {
+    some bp in boarding_passes
+    bp.flight_date != input.today
+    msg := sprintf("Boarding pass is for %s, not today (%s)", [bp.flight_date, input.today])
+}
+
+# Day 6: at most 1 carry-on and 1 personal item.
+carry_ons := [b | some b in input.bags; b.type == "carry-on"]
+personal_items := [b | some b in input.bags; b.type == "personal item"]
+
+deny contains msg if {
+    count(carry_ons) > 1
+    msg := sprintf("%v carry-on bags presented; the limit is 1", [count(carry_ons)])
+}
+
+deny contains msg if {
+    count(personal_items) > 1
+    msg := sprintf("%v personal items presented; the limit is 1", [count(personal_items)])
+}
+`,
     travelers: [
       {
         name: "Sam Okafor",
@@ -619,9 +720,10 @@ allow if {
 
   {
     id: 7,
-    day: "DAY 7",
+    mode: "deny",
+    day: "Day 7",
     name: "Prohibited Items & Liquid Limits",
-    briefing: `ITEM SCREENING DIRECTIVE
+    briefing: `Item screening directive
 
 The following are NOT permitted in carry-on bags:
 
@@ -631,53 +733,87 @@ The following are NOT permitted in carry-on bags:
 
 Inspect the contents array inside each bag.
 A single violation is grounds for full denial.`,
-    starterPolicy: `package tsa
-
-default allow = false
+    solution: `package tsa
 
 valid_id_types := {"State Identification Card", "Driver License", "Passport"}
 
-real_id_or_passport(doc) if doc.document_type == "Passport"
-real_id_or_passport(doc) if doc.real_id_compliant == true
-
-id_doc := doc if {
+id_docs := [doc |
     some doc in input.documents
     doc.document_type in valid_id_types
-    doc.expiration_date >= input.today
-    real_id_or_passport(doc)
+]
+
+# A traveler with no valid photo ID, or an expired one, gets a denial notice.
+deny contains "No valid government-issued photo ID presented" if count(id_docs) == 0
+
+deny contains msg if {
+    some doc in id_docs
+    doc.expiration_date < input.today
+    msg := sprintf("%s expired on %s", [doc.document_type, doc.expiration_date])
 }
 
-boarding_pass := doc if {
+# REAL ID compliance (passports always qualify).
+deny contains msg if {
+    some doc in id_docs
+    doc.document_type != "Passport"
+    not doc.real_id_compliant
+    msg := sprintf("%s is not REAL ID compliant", [doc.document_type])
+}
+
+# Day 4: boarding pass required, and the name must match the ID exactly.
+boarding_passes := [doc |
     some doc in input.documents
     doc.document_type == "Boarding Pass"
+]
+
+deny contains "No boarding pass presented" if count(boarding_passes) == 0
+
+deny contains msg if {
+    some id in id_docs
+    some bp in boarding_passes
+    [bp.passenger_name.last, bp.passenger_name.first] != [id.name.last, id.name.first]
+    msg := sprintf("Boarding pass name (%s %s) does not match ID (%s %s)", [
+        bp.passenger_name.first, bp.passenger_name.last,
+        id.name.first, id.name.last,
+    ])
 }
 
-item_allowed(item) if {
-    not item.prohibited
-    item.item_type != "liquid"
+# Day 5: boarding pass must be for today.
+deny contains msg if {
+    some bp in boarding_passes
+    bp.flight_date != input.today
+    msg := sprintf("Boarding pass is for %s, not today (%s)", [bp.flight_date, input.today])
 }
 
-item_allowed(item) if {
-    not item.prohibited
+# Day 6: at most 1 carry-on and 1 personal item.
+carry_ons := [b | some b in input.bags; b.type == "carry-on"]
+personal_items := [b | some b in input.bags; b.type == "personal item"]
+
+deny contains msg if {
+    count(carry_ons) > 1
+    msg := sprintf("%v carry-on bags presented; the limit is 1", [count(carry_ons)])
+}
+
+deny contains msg if {
+    count(personal_items) > 1
+    msg := sprintf("%v personal items presented; the limit is 1", [count(personal_items)])
+}
+
+# Day 7: no prohibited items, no liquid container over 3.4 fl oz.
+deny contains msg if {
+    some bag in input.bags
+    some item in bag.contents
+    item.prohibited
+    msg := sprintf("Prohibited item in %s: %s", [bag.type, item.description])
+}
+
+deny contains msg if {
+    some bag in input.bags
+    some item in bag.contents
     item.item_type == "liquid"
-    item.volume_fl_oz <= 3.4
+    item.volume_fl_oz > 3.4
+    msg := sprintf("%s (%v fl oz) exceeds the 3.4 fl oz limit", [item.description, item.volume_fl_oz])
 }
-
-# Level 7: No prohibited items; no liquids over 3.4 fl oz.
-allow if {
-    id := id_doc
-    bp := boarding_pass
-    bp.passenger_name.last == id.name.last
-    bp.passenger_name.first == id.name.first
-    bp.flight_date == input.today
-    count([b | some b in input.bags; b.type == "carry-on"]) <= 1
-    count([b | some b in input.bags; b.type == "personal item"]) <= 1
-    every bag in input.bags {
-        every item in bag.contents {
-            item_allowed(item)
-        }
-    }
-}`,
+`,
     travelers: [
       {
         name: "Grace Huang",
@@ -790,9 +926,10 @@ allow if {
 
   {
     id: 8,
-    day: "DAY 8",
+    mode: "deny",
+    day: "Day 8",
     name: "3-1-1 Liquids Rule",
-    briefing: `FULL 3-1-1 ENFORCEMENT — ACTIVE
+    briefing: `Full 3-1-1 enforcement active
 
 The complete TSA liquids rule is now in effect:
 
@@ -804,60 +941,99 @@ Count ALL liquid containers across ALL bags.
 Maximum 10 liquid containers total per traveler.
 
 Exceeding the limit is grounds for denial.`,
-    starterPolicy: `package tsa
-
-default allow = false
+    solution: `package tsa
 
 valid_id_types := {"State Identification Card", "Driver License", "Passport"}
 
-real_id_or_passport(doc) if doc.document_type == "Passport"
-real_id_or_passport(doc) if doc.real_id_compliant == true
-
-id_doc := doc if {
+id_docs := [doc |
     some doc in input.documents
     doc.document_type in valid_id_types
-    doc.expiration_date >= input.today
-    real_id_or_passport(doc)
+]
+
+# A traveler with no valid photo ID, or an expired one, gets a denial notice.
+deny contains "No valid government-issued photo ID presented" if count(id_docs) == 0
+
+deny contains msg if {
+    some doc in id_docs
+    doc.expiration_date < input.today
+    msg := sprintf("%s expired on %s", [doc.document_type, doc.expiration_date])
 }
 
-boarding_pass := doc if {
+# REAL ID compliance (passports always qualify).
+deny contains msg if {
+    some doc in id_docs
+    doc.document_type != "Passport"
+    not doc.real_id_compliant
+    msg := sprintf("%s is not REAL ID compliant", [doc.document_type])
+}
+
+# Day 4: boarding pass required, and the name must match the ID exactly.
+boarding_passes := [doc |
     some doc in input.documents
     doc.document_type == "Boarding Pass"
+]
+
+deny contains "No boarding pass presented" if count(boarding_passes) == 0
+
+deny contains msg if {
+    some id in id_docs
+    some bp in boarding_passes
+    [bp.passenger_name.last, bp.passenger_name.first] != [id.name.last, id.name.first]
+    msg := sprintf("Boarding pass name (%s %s) does not match ID (%s %s)", [
+        bp.passenger_name.first, bp.passenger_name.last,
+        id.name.first, id.name.last,
+    ])
 }
 
-item_allowed(item) if {
-    not item.prohibited
-    item.item_type != "liquid"
+# Day 5: boarding pass must be for today.
+deny contains msg if {
+    some bp in boarding_passes
+    bp.flight_date != input.today
+    msg := sprintf("Boarding pass is for %s, not today (%s)", [bp.flight_date, input.today])
 }
 
-item_allowed(item) if {
-    not item.prohibited
+# Day 6: at most 1 carry-on and 1 personal item.
+carry_ons := [b | some b in input.bags; b.type == "carry-on"]
+personal_items := [b | some b in input.bags; b.type == "personal item"]
+
+deny contains msg if {
+    count(carry_ons) > 1
+    msg := sprintf("%v carry-on bags presented; the limit is 1", [count(carry_ons)])
+}
+
+deny contains msg if {
+    count(personal_items) > 1
+    msg := sprintf("%v personal items presented; the limit is 1", [count(personal_items)])
+}
+
+# Day 7: no prohibited items, no liquid container over 3.4 fl oz.
+deny contains msg if {
+    some bag in input.bags
+    some item in bag.contents
+    item.prohibited
+    msg := sprintf("Prohibited item in %s: %s", [bag.type, item.description])
+}
+
+deny contains msg if {
+    some bag in input.bags
+    some item in bag.contents
     item.item_type == "liquid"
-    item.volume_fl_oz <= 3.4
+    item.volume_fl_oz > 3.4
+    msg := sprintf("%s (%v fl oz) exceeds the 3.4 fl oz limit", [item.description, item.volume_fl_oz])
 }
 
+# Day 8: no more than 10 liquid containers in total.
 all_liquids := [item |
     some bag in input.bags
     some item in bag.contents
     item.item_type == "liquid"
 ]
 
-# Level 8: Full 3-1-1 — all liquids ≤ 3.4 fl oz AND max 10 containers total.
-allow if {
-    id := id_doc
-    bp := boarding_pass
-    bp.passenger_name.last == id.name.last
-    bp.passenger_name.first == id.name.first
-    bp.flight_date == input.today
-    count([b | some b in input.bags; b.type == "carry-on"]) <= 1
-    count([b | some b in input.bags; b.type == "personal item"]) <= 1
-    every bag in input.bags {
-        every item in bag.contents {
-            item_allowed(item)
-        }
-    }
-    count(all_liquids) <= 10
-}`,
+deny contains msg if {
+    count(all_liquids) > 10
+    msg := sprintf("%v liquid containers presented; the limit is 10", [count(all_liquids)])
+}
+`,
     travelers: [
       {
         name: "Chloe Bennett",

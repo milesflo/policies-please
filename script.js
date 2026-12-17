@@ -2,15 +2,17 @@
 // Licensed under the MIT License.
 
 import init, { Engine } from './regorus/bindings/wasm/pkg/regorusjs';
-import { levels } from './levels.js';
+import { levels, BLANK_POLICY } from './levels.js';
 import { attachHighlighter, highlightJson } from './highlight.js';
 
 // --- State ---
 let currentLevelIndex = 0;
-let currentTravelerIndex = 0;
-let score = 0;
-let totalProcessed = 0;
-let policy = levels[0].starterPolicy;
+let selectedIndex = 0;
+let notices = null;        // deny messages per traveler (deny-mode levels)
+let verdicts = null;       // policy's allow/deny per traveler for the latest Evaluate; null when stale or not yet run
+let revealed = false;      // belts (ground truth) show once the level has been evaluated
+let attempts = 0;
+let policy = BLANK_POLICY;
 let regorusReady = false;
 
 // --- DOM ---
@@ -22,10 +24,14 @@ const nextButton     = document.getElementById("next-button");
 const levelDay       = document.getElementById("level-day");
 const levelTitle     = document.getElementById("level-title");
 const briefingText   = document.getElementById("briefing-text");
+const briefingTitle  = document.getElementById("briefing-title");
 const travelerName   = document.getElementById("traveler-name");
 const travelerProg   = document.getElementById("traveler-progress");
-const stampOverlay   = document.getElementById("stamp-overlay");
 const scoreDisplay   = document.getElementById("score-display");
+const lineEl         = document.getElementById("line");
+const noticeEl       = document.getElementById("notice");
+const noticeTitle    = document.getElementById("notice-title");
+const noticeList     = document.getElementById("notice-list");
 
 const refreshHighlight = attachHighlighter(policyWindow, document.getElementById("rego-highlight"));
 const refreshJsonHighlight = attachHighlighter(inputWindow, document.getElementById("json-highlight"), highlightJson);
@@ -43,87 +49,184 @@ policyWindow.onkeydown = function(e) {
     }
 };
 
-policyWindow.addEventListener('input', (e) => { policy = e.target.value; });
+// Editing the policy makes the last run stale: clear verdicts and require another Evaluate.
+policyWindow.addEventListener('input', (e) => {
+    policy = e.target.value;
+    if (verdicts) {
+        verdicts = null;
+        notices = null;
+        nextButton.style.display = "none";
+        setOutput("Policy changed. Evaluate again.", "");
+        renderLine();
+        updateScore();
+        renderTravelerBar();
+        renderNotice();
+    }
+});
 
 // --- Helpers ---
 function currentLevel()    { return levels[currentLevelIndex]; }
-function currentTraveler() { return currentLevel().travelers[currentTravelerIndex]; }
+function currentTraveler() { return currentLevel().travelers[selectedIndex]; }
+
+function setOutput(text, cls) {
+    outputWindow.textContent = text;
+    outputWindow.className   = cls;
+}
+
+function correctCount() {
+    return currentLevel().travelers.filter((t, i) => verdicts[i] === t.shouldPass).length;
+}
+
+function updateScore() {
+    const total = currentLevel().travelers.length;
+    scoreDisplay.textContent = `Score: ${verdicts ? correctCount() : 0} / ${total}`;
+}
+
+function renderTravelerBar() {
+    const level = currentLevel();
+    const t = currentTraveler();
+    travelerName.textContent = t.name;
+    if (!verdicts) {
+        travelerProg.textContent = `${selectedIndex + 1} of ${level.travelers.length}`;
+        return;
+    }
+    const verdict = verdicts[selectedIndex] ? "Admitted" : "Denied";
+    travelerProg.textContent = verdicts[selectedIndex] === t.shouldPass
+        ? `${verdict}, correct`
+        : `${verdict}, should be ${t.shouldPass ? "admitted" : "denied"}`;
+}
+
+function renderNotice() {
+    const show = verdicts && currentLevel().mode === "deny";
+    noticeEl.hidden = !show;
+    if (!show) return;
+    const messages = notices[selectedIndex];
+    noticeTitle.textContent = messages.length ? "Denial notice" : "No issues found";
+    noticeList.textContent = "";
+    messages.forEach(m => {
+        const li = document.createElement("li");
+        li.textContent = m;
+        noticeList.appendChild(li);
+    });
+}
+
+// --- The line ---
+function buildLine() {
+    lineEl.textContent = "";
+    currentLevel().travelers.forEach((t, i) => {
+        const person = document.createElement("button");
+        person.type = "button";
+        person.className = "person";
+        person.innerHTML = '<span class="head"></span><span class="shirt"><span class="mark"></span><span class="belt"></span></span>';
+        person.addEventListener("click", () => selectTraveler(i));
+        lineEl.appendChild(person);
+    });
+    renderLine();
+}
+
+function renderLine() {
+    const travelers = currentLevel().travelers;
+    [...lineEl.children].forEach((el, i) => {
+        const t = travelers[i];
+        el.classList.toggle("selected", i === selectedIndex);
+        el.setAttribute("aria-pressed", String(i === selectedIndex));
+        el.dataset.belt = revealed ? (t.shouldPass ? "admit" : "deny") : "";
+        el.dataset.result = verdicts ? (verdicts[i] === t.shouldPass ? "correct" : "wrong") : "";
+        el.querySelector(".mark").textContent = verdicts ? (verdicts[i] === t.shouldPass ? "✓" : "✗") : "";
+        el.setAttribute("aria-label", `${t.name}${revealed ? (t.shouldPass ? ", should be admitted" : ", should be denied") : ""}`);
+        el.title = t.name;
+    });
+}
+
+function selectTraveler(i) {
+    selectedIndex = i;
+    inputWindow.value = JSON.stringify(currentTraveler().input, null, 2);
+    refreshJsonHighlight();
+    renderTravelerBar();
+    renderNotice();
+    renderLine();
+}
 
 function loadLevel() {
     const level = currentLevel();
-    levelDay.textContent    = level.day;
-    levelTitle.textContent  = level.name.toUpperCase();
-    briefingText.textContent = level.briefing;
-    policy = level.starterPolicy;
+    levelDay.textContent = level.day;
+    levelTitle.textContent = level.name;
+    const [head, ...rest] = level.briefing.split('\n');
+    briefingTitle.textContent = head;
+    briefingText.textContent = rest.join('\n').trim();
+    // Day 1 starts blank; later days build on the policy the player already wrote.
     policyWindow.value = policy;
     refreshHighlight();
-    currentTravelerIndex = 0;
-    loadTraveler();
-}
-
-function loadTraveler() {
-    const level    = currentLevel();
-    const traveler = currentTraveler();
-    travelerName.textContent = traveler.name;
-    travelerProg.textContent = `Traveler ${currentTravelerIndex + 1} / ${level.travelers.length}`;
-    inputWindow.value = JSON.stringify(traveler.input, null, 2);
-    refreshJsonHighlight();
-    outputWindow.textContent = "";
-    stampOverlay.style.display = "none";
-    evaluateButton.disabled = false;
+    verdicts = null;
+    notices = null;
+    revealed = false;
     nextButton.style.display = "none";
+    setOutput("", "");
+    buildLine();
+    updateScore();
+    selectTraveler(0);
 }
 
-// --- Evaluate ---
+// --- Evaluate: run the policy against everyone in line ---
 evaluateButton.addEventListener("click", function() {
     if (!regorusReady) return;
 
-    const traveler = currentTraveler();
-    let result = false;
-
+    const travelers = currentLevel().travelers;
     const engine = new Engine();
+    const mode = currentLevel().mode;
+    let results, messages;
     try {
         engine.addPolicy("tsa_policy.rego", policy);
-        engine.setInputJson(JSON.stringify(traveler.input));
-        const result_json = engine.evalRule("data.tsa.allow");
-        result = JSON.parse(result_json);
+        const runs = travelers.map(t => {
+            engine.setInputJson(JSON.stringify(t.input));
+            if (mode === "deny") {
+                const denied = JSON.parse(engine.evalRule("data.tsa.deny"));
+                return { allowed: denied.length === 0, messages: denied.map(String) };
+            }
+            return { allowed: JSON.parse(engine.evalRule("data.tsa.allow")) === true, messages: [] };
+        });
+        results = runs.map(r => r.allowed);
+        messages = runs.map(r => r.messages);
     } catch(e) {
-        outputWindow.textContent = "Policy error:\n" + e.toString();
+        const text = e.toString();
+        if (mode === "deny" && text.includes("not a valid rule path")) {
+            setOutput("No deny rule found. Today's policy uses `deny contains msg if { ... }`; see the directive.", "");
+        } else {
+            setOutput("Policy error:\n" + text, "");
+        }
         return;
     }
 
-    const correct = (result === traveler.shouldPass);
-    totalProcessed++;
-    if (correct) score++;
+    verdicts = results;
+    notices = messages;
+    revealed = true;
+    attempts++;
 
-    stampOverlay.textContent  = result ? "APPROVED" : "DENIED";
-    stampOverlay.className    = "stamp " + (result ? "stamp-approved" : "stamp-denied");
-    stampOverlay.style.display = "flex";
+    const correct = correctCount();
+    const allCorrect = correct === travelers.length;
+    const isLastLevel = currentLevelIndex === levels.length - 1;
 
-    outputWindow.textContent  = result ? "✓ APPROVED" : "✗ DENIED";
-    outputWindow.className    = result ? "result-approved" : "result-denied";
-    scoreDisplay.textContent  = `Score: ${score} / ${totalProcessed}`;
+    setOutput(
+        allCorrect
+            ? `All ${travelers.length} correct`
+            : `${correct} of ${travelers.length} correct. Fix the policy and evaluate again.`,
+        allCorrect ? "result-approved" : "result-denied");
+    nextButton.textContent = isLastLevel ? "Finish" : "Next day →";
+    nextButton.style.display = allCorrect ? "block" : "none";
 
-    evaluateButton.disabled   = true;
-    nextButton.style.display  = "block";
-
-    const isLastTraveler = currentTravelerIndex === currentLevel().travelers.length - 1;
-    const isLastLevel    = currentLevelIndex === levels.length - 1;
-    nextButton.textContent = (isLastTraveler && isLastLevel) ? "Finish" : "Next →";
+    updateScore();
+    renderLine();
+    renderTravelerBar();
+    renderNotice();
 });
 
 // --- Advance ---
 nextButton.addEventListener("click", function() {
-    const level = currentLevel();
-    if (currentTravelerIndex < level.travelers.length - 1) {
-        currentTravelerIndex++;
-        loadTraveler();
-    } else if (currentLevelIndex < levels.length - 1) {
+    if (currentLevelIndex < levels.length - 1) {
         currentLevelIndex++;
         loadLevel();
     } else {
-        outputWindow.textContent = `All 8 levels complete!\nFinal score: ${score} / ${totalProcessed}`;
-        outputWindow.className   = "";
+        setOutput(`All ${levels.length} days complete! Evaluations used: ${attempts}`, "");
         nextButton.style.display = "none";
     }
 });
