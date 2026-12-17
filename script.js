@@ -3,6 +3,7 @@
 
 import init, { Engine } from './regorus/bindings/wasm/pkg/regorusjs';
 import { levels } from './levels.js';
+import { attachHighlighter, highlightJson } from './highlight.js';
 
 // --- State ---
 let currentLevelIndex = 0;
@@ -26,14 +27,19 @@ const travelerProg   = document.getElementById("traveler-progress");
 const stampOverlay   = document.getElementById("stamp-overlay");
 const scoreDisplay   = document.getElementById("score-display");
 
-// --- Tab key in policy editor ---
+const refreshHighlight = attachHighlighter(policyWindow, document.getElementById("rego-highlight"));
+const refreshJsonHighlight = attachHighlighter(inputWindow, document.getElementById("json-highlight"), highlightJson);
+
+// --- Tab key in policy editor: insert 4 spaces ---
+const TAB = '    ';
 policyWindow.onkeydown = function(e) {
-    if (e.keyCode === 9) {
+    if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
         e.preventDefault();
-        const start = this.selectionStart;
-        const end   = this.selectionEnd;
-        this.value  = this.value.substring(0, start) + '\t' + this.value.substring(end);
-        this.selectionStart = this.selectionEnd = start + 1;
+        // execCommand keeps the browser's undo stack; fall back if unavailable.
+        if (!document.execCommand('insertText', false, TAB)) {
+            this.setRangeText(TAB, this.selectionStart, this.selectionEnd, 'end');
+            this.dispatchEvent(new Event('input'));
+        }
     }
 };
 
@@ -50,6 +56,7 @@ function loadLevel() {
     briefingText.textContent = level.briefing;
     policy = level.starterPolicy;
     policyWindow.value = policy;
+    refreshHighlight();
     currentTravelerIndex = 0;
     loadTraveler();
 }
@@ -60,6 +67,7 @@ function loadTraveler() {
     travelerName.textContent = traveler.name;
     travelerProg.textContent = `Traveler ${currentTravelerIndex + 1} / ${level.travelers.length}`;
     inputWindow.value = JSON.stringify(traveler.input, null, 2);
+    refreshJsonHighlight();
     outputWindow.textContent = "";
     stampOverlay.style.display = "none";
     evaluateButton.disabled = false;

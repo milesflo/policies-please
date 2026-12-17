@@ -9,9 +9,20 @@
     --denied:    #7a1a1a;
     --stamp-approved: #22aa22;
     --stamp-denied:   #cc2222;
+    --tok-keyword: #d19a5a;
+    --tok-string:  #9cbb6c;
+    --tok-number:  #d08770;
+    --tok-literal: #e0b25a;
+    --tok-func:    #7fb5ad;
+    --tok-op:      #a89f70;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+
+html {
+    /* scales all rem sizes with the window: ~11px at 720p, ~16px at 1080p, ~24px max */
+    font-size: clamp(12px, calc(0.35vw + 0.65vh + 2px), 24px);
+}
 
 html, body {
     height: 100%;
@@ -21,14 +32,20 @@ html, body {
     font-family: 'Courier New', Courier, monospace;
 }
 
+body {
+    /* scroll instead of crushing the layout when zoomed in */
+    overflow: auto;
+}
+
 .container {
-    width: 1280px;
-    max-width: 100%;
-    margin: 0 auto;
-    padding: 16px;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 36rem;
+    padding: 1rem;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 0.75rem;
 }
 
 /* ── Header ── */
@@ -37,18 +54,18 @@ html, body {
     justify-content: space-between;
     align-items: flex-end;
     border-bottom: 2px solid var(--border);
-    padding-bottom: 10px;
+    padding-bottom: 0.625rem;
 }
 
 .game-title {
-    font-size: 22px;
+    font-size: 1.375rem;
     font-weight: bold;
-    letter-spacing: 4px;
+    letter-spacing: 0.25rem;
     color: var(--text);
 }
 
 .game-subtitle {
-    font-size: 11px;
+    font-size: 0.8125rem;
     letter-spacing: 2px;
     color: var(--text-dim);
     margin-top: 2px;
@@ -59,86 +76,93 @@ html, body {
 }
 
 #level-day {
-    font-size: 11px;
+    font-size: 0.8125rem;
     letter-spacing: 2px;
     color: var(--text-dim);
 }
 
 #level-title {
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: bold;
     letter-spacing: 3px;
     color: var(--text);
 }
 
 #score-display {
-    font-size: 12px;
+    font-size: 0.875rem;
     color: var(--text-dim);
-    margin-top: 4px;
+    margin-top: 0.25rem;
 }
 
 /* ── Main layout ── */
 .editor-area {
     display: flex;
-    gap: 14px;
-    align-items: flex-start;
+    gap: 0.875rem;
+    flex: 1;
+    min-height: 0;
 }
 
 .left-col {
-    width: 300px;
+    width: clamp(20rem, 30vw, 44rem);
     flex-shrink: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 0.5rem;
 }
 
 .right-col {
     flex: 1;
+    min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 0.375rem;
 }
 
 /* ── Render window ── */
 #render-window {
     position: relative;
-    height: 180px;
+    flex: 0 0 18%;
+    min-height: 6rem;
     background-color: #111108;
     border: 1px solid var(--border);
     overflow: hidden;
+    /* figure, desk and stamp are sized in cqh so they scale with the window */
+    container-type: size;
 }
 
 #person {
     position: relative;
-    width: 100px;
-    height: 120px;
+    width: 55.6cqh;
+    height: 66.7cqh;
     margin: 0 auto;
 }
 
 #head {
-    width: 50px;
-    height: 50px;
+    width: 27.8cqh;
+    height: 27.8cqh;
     background-color: #c8956a;
     border-radius: 50%;
     position: absolute;
-    top: 20px;
-    left: 25px;
+    top: 11.1cqh;
+    left: 13.9cqh;
 }
 
 #body {
-    width: 60px;
-    height: 50px;
+    width: 33.3cqh;
+    height: 27.8cqh;
     background-color: #3a4a6a;
     position: absolute;
-    top: 70px;
-    left: 20px;
-    border-radius: 10px 10px 0 0;
+    top: 38.9cqh;
+    left: 11.1cqh;
+    border-radius: 5.6cqh 5.6cqh 0 0;
 }
 
 #desk {
     position: absolute;
     bottom: 0;
-    height: 50px;
+    height: 27.8cqh;
     width: 100%;
     background-color: #2a3a1a;
     border-top: 2px solid var(--border);
@@ -150,13 +174,13 @@ html, body {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%) rotate(-15deg);
-    font-size: 28px;
+    font-size: min(15.5cqh, 9cqw);
     font-weight: bold;
-    letter-spacing: 3px;
-    padding: 6px 14px;
+    letter-spacing: 0.1em;
+    padding: 0.2em 0.5em;
     border-width: 3px;
     border-style: solid;
-    border-radius: 4px;
+    border-radius: 0.25rem;
     display: none;
     align-items: center;
     justify-content: center;
@@ -184,8 +208,8 @@ html, body {
     align-items: baseline;
     border: 1px solid var(--border);
     background: var(--surface);
-    padding: 5px 8px;
-    font-size: 13px;
+    padding: 0.3125rem 0.5rem;
+    font-size: 1rem;
 }
 
 .traveler-bar span:first-child {
@@ -194,21 +218,24 @@ html, body {
 }
 
 .traveler-bar span:last-child {
-    font-size: 11px;
+    font-size: 0.875rem;
     color: var(--text-dim);
 }
 
 /* ── Briefing panel ── */
 .briefing-panel {
+    flex: 1 1 0;
+    min-height: 6rem;
+    overflow-y: auto;
     border: 1px solid var(--border);
     background: var(--surface);
 }
 
 .briefing-label {
-    font-size: 10px;
+    font-size: 0.75rem;
     letter-spacing: 2px;
     color: var(--text-dim);
-    padding: 4px 8px;
+    padding: 0.25rem 0.5rem;
     border-bottom: 1px solid var(--border);
     background: var(--accent);
     color: var(--bg);
@@ -216,9 +243,9 @@ html, body {
 
 #briefing-text {
     margin: 0;
-    padding: 8px;
+    padding: 0.5rem;
     font-family: 'Courier New', Courier, monospace;
-    font-size: 11px;
+    font-size: 1rem;
     line-height: 1.6;
     color: var(--text);
     white-space: pre-wrap;
@@ -226,7 +253,7 @@ html, body {
 
 /* ── Panel labels ── */
 .panel-label {
-    font-size: 10px;
+    font-size: 0.75rem;
     letter-spacing: 1px;
     color: var(--text-dim);
     text-transform: uppercase;
@@ -235,13 +262,13 @@ html, body {
 /* ── Textareas ── */
 textarea {
     width: 100%;
-    padding: 10px;
+    padding: 0.625rem;
     background-color: #0e0e06;
     border: 1px solid var(--border);
     border-radius: 2px;
     color: var(--text);
     font-family: 'Courier New', Courier, monospace;
-    font-size: 13px;
+    font-size: 1rem;
     resize: none;
     line-height: 1.5;
 }
@@ -251,24 +278,75 @@ textarea:focus {
     border-color: var(--accent);
 }
 
-#json-input {
-    height: 220px;
+#json-wrap {
+    flex: 1 1 0;
+    min-height: 4rem;
 }
 
-#rego-policy {
-    height: 520px;
+/* ── Code editors (Rego, JSON): transparent textarea over a highlighted <pre> ── */
+.editor-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
 }
+
+#rego-highlight, #json-highlight,
+#rego-policy, #json-input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0.625rem;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 1rem;
+    line-height: 1.5;
+    white-space: pre;
+    tab-size: 4;
+}
+
+#rego-highlight, #json-highlight {
+    background-color: #0e0e06;
+    color: var(--text);
+    overflow: hidden;
+    pointer-events: none;
+    /* extra room so the pre can scroll as far as the textarea (scrollbar gutter) */
+    padding-right: 2rem;
+    padding-bottom: 2rem;
+}
+
+#rego-policy, #json-input {
+    background: transparent;
+    color: transparent;
+    caret-color: var(--text);
+    overflow: auto;
+}
+
+#json-input { caret-color: transparent; }
+
+#rego-policy::selection, #json-input::selection { background: rgba(106, 122, 58, 0.55); }
+
+.tok-comment { color: var(--text-dim); font-style: italic; }
+.tok-key     { color: var(--tok-func); }
+.tok-string  { color: var(--tok-string); }
+.tok-number  { color: var(--tok-number); }
+.tok-keyword { color: var(--tok-keyword); font-weight: bold; }
+.tok-literal { color: var(--tok-literal); }
+.tok-func    { color: var(--tok-func); }
+.tok-op      { color: var(--tok-op); }
 
 /* ── Controls ── */
 .controls {
     display: flex;
-    gap: 10px;
+    gap: 0.625rem;
 }
 
 button {
-    padding: 10px 24px;
+    padding: 0.625rem 1.5rem;
     font-family: 'Courier New', Courier, monospace;
-    font-size: 14px;
+    font-size: 1rem;
     letter-spacing: 1px;
     border: 1px solid var(--border);
     border-radius: 2px;
@@ -293,21 +371,23 @@ button:disabled {
 }
 
 #next-button {
-    min-width: 120px;
+    min-width: 7.5rem;
 }
 
 /* ── Output ── */
 .output-area {
+    max-height: 20vh;
+    overflow-y: auto;
     border: 1px solid var(--border);
     background: var(--surface);
-    padding: 10px 14px;
-    min-height: 44px;
+    padding: 0.625rem 0.875rem;
+    min-height: 2.75rem;
 }
 
 #evaluation-output {
     margin: 0;
     font-family: 'Courier New', Courier, monospace;
-    font-size: 15px;
+    font-size: 1.0625rem;
     font-weight: bold;
     white-space: pre-wrap;
     color: var(--text);
@@ -315,3 +395,40 @@ button:disabled {
 
 #evaluation-output.result-approved { color: var(--stamp-approved); }
 #evaluation-output.result-denied   { color: var(--stamp-denied); }
+
+/* ── Narrow viewports (small windows / high zoom): single column, page scrolls ── */
+@media (max-width: 700px) {
+    .container {
+        height: auto;
+        min-height: 100dvh;
+    }
+
+    .editor-area {
+        flex-direction: column;
+        flex: none;
+    }
+
+    .left-col {
+        width: 100%;
+    }
+
+    #render-window {
+        flex: 0 0 auto;
+        height: 12rem;
+    }
+
+    .briefing-panel {
+        flex: none;
+        overflow-y: visible;
+    }
+
+    #json-wrap {
+        flex: none;
+        height: 14rem;
+    }
+
+    .editor-wrap {
+        flex: none;
+        height: 20rem;
+    }
+}

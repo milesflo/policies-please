@@ -44,12 +44,18 @@
                 </div>
 
                 <div class="panel-label">Traveler Data (JSON Input)</div>
-                <textarea id="json-input" spellcheck="false"></textarea>
+                <div class="editor-wrap" id="json-wrap">
+                    <pre id="json-highlight" aria-hidden="true"></pre>
+                    <textarea id="json-input" spellcheck="false" wrap="off" readonly></textarea>
+                </div>
             </div>
 
             <div class="right-col">
                 <div class="panel-label">Policy (Rego) — <code>package tsa</code></div>
-                <textarea id="rego-policy" spellcheck="false"></textarea>
+                <div class="editor-wrap" id="rego-wrap">
+                    <pre id="rego-highlight" aria-hidden="true"></pre>
+                    <textarea id="rego-policy" spellcheck="false" wrap="off"></textarea>
+                </div>
             </div>
 
         </div>
