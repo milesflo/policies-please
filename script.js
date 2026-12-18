@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-import init, { Engine } from './regorus/bindings/wasm/pkg/regorusjs';
+import init, { Engine } from './vendor/regorusjs/regorusjs';
 import { levels, BLANK_POLICY } from './levels.js';
 import { attachHighlighter, highlightJson } from './highlight.js';
 

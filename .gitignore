@@ -1,3 +1,5 @@
 rego-eval
 regorus
 .parcel-cache
+node_modules
+dist

@@ -1,0 +1,16 @@
+{
+  "name": "policies-please",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A game where you write Rego policies at a TSA checkpoint.",
+  "scripts": {
+    "dev": "parcel serve index.html --port 1234",
+    "build": "parcel build index.html --dist-dir dist --no-source-maps"
+  },
+  "devDependencies": {
+    "parcel": "^2.15.0"
+  },
+  "overrides": {
+    "@lezer/lr": "1.4.2"
+  }
+}

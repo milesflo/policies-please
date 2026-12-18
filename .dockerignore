@@ -1,0 +1,9 @@
+*
+!package.json
+!package-lock.json
+!index.html
+!script.js
+!levels.js
+!highlight.js
+!style.css
+!vendor
